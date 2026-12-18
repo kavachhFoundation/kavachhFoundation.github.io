@@ -77,7 +77,7 @@
       }
     });
 
-    // 3. Contact Form — Sirf "Send via WhatsApp" rakhein (Send Message / FormSubmit hata diya)
+    // 3. Contact Form — Sirf "Send via WhatsApp" rakhein
     const oldForm = document.querySelector("form");
     if (oldForm) {
       const form = oldForm.cloneNode(true);
@@ -89,7 +89,6 @@
       form.removeAttribute("novalidate");
       form.onsubmit = null;
 
-      // Remove Send Message button, old duplicates, hidden FormSubmit fields & status box
       form.querySelectorAll("button, input[type='submit']").forEach(function (b) {
         if (
           /Send Message|Send via WhatsApp|Send/i.test(b.textContent || b.value || "") ||
@@ -188,25 +187,25 @@
         bio: "Supporting trust governance, community outreach, and grassroots initiative coordination."
       },
       {
-        name: "Dr. Anirudh Narayan",
+        name: "Dr. Anirudh Narayan Srivastava",
         role: "Health & Wellness Advisor",
-        initials: "AN",
+        initials: "AS",
         img: "anirudh.jpg",
         bio: "Guiding preventive health camps, doctor consultations, and wellness awareness drives."
       },
       {
-        name: "Abhinav Srivastava",
+        name: "Abhinav Tiwari",
         role: "Psychologist & Mental Health Lead",
-        initials: "AS",
+        initials: "AT",
         img: "abhinav.jpg",
         bio: "Leading mental health awareness, emotional well-being sessions, and safe-space support."
       },
       {
-        name: "Anshika Singh",
-        role: "Social Media Lead",
-        initials: "AS",
+        name: "Anshika Gupta",
+        role: "Co-Founder & Creative Media Head",
+        initials: "AG",
         img: "anshika.jpg",
-        bio: "Managing digital outreach, campaigns, storytelling, and social media presence."
+        bio: "Leading creative media, digital campaigns, storytelling, and social outreach as Co-Founder."
       },
       {
         name: "Shivansh Singh",
