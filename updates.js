@@ -1,16 +1,32 @@
 (function () {
+  // === SETTINGS ===
+  const OLD_EMAIL = "prakharpb9120@gmail.com";
+  const CONTACT_EMAIL = "kavachhfoundation@gmail.com";
+  const WHATSAPP_NUMBER = "916386134388";
+  const VOLUNTEER_FORM_URL = "https://forms.gle/DLQQJsb5ijQW7Uej9";
+  const TRANSPARENT_LOGO = ""; // Transparent logo upload hone par "logo.png" likhein
+
   function applyUpdates() {
-    // 1. Hide Upload/Edit buttons & remove logo white box/border
-    const style = document.createElement("style");
-    style.textContent = `
-      .brand-logo-slot, .brand-logo-img {
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
+    // 0. Replace old visible email & mailto links
+    document.querySelectorAll('a[href^="mailto:"]').forEach(function (a) {
+      if ((a.getAttribute("href") || "").toLowerCase().indexOf(OLD_EMAIL) !== -1) {
+        a.setAttribute("href", "mailto:" + CONTACT_EMAIL);
       }
-    `;
-    document.head.appendChild(style);
+    });
+    document.querySelectorAll("p, span, div, a, li").forEach(function (el) {
+      if (el.children.length === 0 && el.textContent.toLowerCase().indexOf(OLD_EMAIL) !== -1) {
+        el.textContent = el.textContent.replace(/prakharpb9120@gmail\.com/gi, CONTACT_EMAIL);
+      }
+    });
+
+    // 1. Hide Upload/Edit buttons & remove logo container box/border
+    if (!document.getElementById("kavachh-custom-style")) {
+      const style = document.createElement("style");
+      style.id = "kavachh-custom-style";
+      style.textContent =
+        ".brand-logo-slot, .brand-logo-img { background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important; }";
+      document.head.appendChild(style);
+    }
 
     document.querySelectorAll("button").forEach(function (btn) {
       if (/Upload Exact Logo|Edit Gallery/i.test(btn.textContent)) {
@@ -19,6 +35,9 @@
     });
 
     document.querySelectorAll('img[alt*="Kavachh"], img.brand-logo-img').forEach(function (img) {
+      if (TRANSPARENT_LOGO) {
+        img.src = TRANSPARENT_LOGO;
+      }
       const p = img.parentElement;
       if (
         p &&
@@ -37,30 +56,28 @@
     });
 
     // 2. Volunteer Google Form link
-    const volunteerLink = "https://forms.gle/DLQQJsb5ijQW7Uej9";
     document.querySelectorAll("a, button").forEach(function (el) {
       if (/Volunteer Registration Form|Join as a Volunteer/i.test(el.textContent)) {
         const cleanEl = el.cloneNode(true);
         el.replaceWith(cleanEl);
         if (cleanEl.tagName === "A") {
-          cleanEl.href = volunteerLink;
+          cleanEl.href = VOLUNTEER_FORM_URL;
           cleanEl.target = "_blank";
           cleanEl.rel = "noopener noreferrer";
         } else {
           cleanEl.onclick = function () {
-            window.open(volunteerLink, "_blank", "noopener,noreferrer");
+            window.open(VOLUNTEER_FORM_URL, "_blank", "noopener,noreferrer");
           };
         }
       }
     });
 
-    // 3. Contact Form (Gmail via FormSubmit + WhatsApp)
+    // 3. Contact Form (FormSubmit AJAX with timeout + WhatsApp)
     const oldForm = document.querySelector("form");
     if (oldForm) {
       const form = oldForm.cloneNode(true);
       oldForm.replaceWith(form);
 
-      // Strip old inline onsubmit / novalidate so fake popup doesn't block FormSubmit
       form.removeAttribute("onsubmit");
       form.removeAttribute("novalidate");
       form.onsubmit = null;
@@ -68,24 +85,9 @@
       form.querySelectorAll("button").forEach(function (b) {
         if (/Send via WhatsApp/i.test(b.textContent)) b.remove();
       });
-      form.querySelectorAll('input[name="_subject"], input[name="_captcha"]').forEach(function (el) {
+      form.querySelectorAll('input[name="_subject"], input[name="_captcha"], #kf-form-status').forEach(function (el) {
         el.remove();
       });
-
-      form.action = "https://formsubmit.co/prakharpb9120@gmail.com";
-      form.method = "POST";
-
-      const subjectInput = document.createElement("input");
-      subjectInput.type = "hidden";
-      subjectInput.name = "_subject";
-      subjectInput.value = "New Inquiry - Kavachh Foundation";
-      form.appendChild(subjectInput);
-
-      const captchaInput = document.createElement("input");
-      captchaInput.type = "hidden";
-      captchaInput.name = "_captcha";
-      captchaInput.value = "false";
-      form.appendChild(captchaInput);
 
       const inputs = form.querySelectorAll('input:not([type="hidden"]), textarea');
       if (inputs[0]) {
@@ -101,35 +103,140 @@
         inputs[2].required = true;
       }
 
-      // Bypass any old JS click/submit listeners and post directly to FormSubmit
       const oldSubBtn = form.querySelector("button");
+      let subBtn = oldSubBtn;
       if (oldSubBtn) {
-        const subBtn = oldSubBtn.cloneNode(true);
+        subBtn = oldSubBtn.cloneNode(true);
         subBtn.removeAttribute("onclick");
         subBtn.onclick = null;
         subBtn.type = "submit";
         oldSubBtn.replaceWith(subBtn);
+      }
+      const defaultBtnLabel = subBtn ? subBtn.textContent.trim() || "Send Message" : "Send Message";
 
-        subBtn.addEventListener("click", function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (form.checkValidity()) {
-            HTMLFormElement.prototype.submit.call(form);
-          } else {
-            form.reportValidity();
-          }
-        }, true);
+      const statusBox = document.createElement("div");
+      statusBox.id = "kf-form-status";
+      statusBox.style.cssText =
+        "display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;";
+      form.appendChild(statusBox);
+
+      function showStatus(msg, bg, color, border) {
+        statusBox.textContent = msg;
+        statusBox.style.display = "block";
+        statusBox.style.background = bg;
+        statusBox.style.color = color;
+        statusBox.style.border = "1px solid " + border;
       }
 
-      form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (form.checkValidity()) {
-          HTMLFormElement.prototype.submit.call(form);
-        } else {
+      let isSending = false;
+      function sendViaEmail() {
+        if (isSending) return;
+        if (!form.checkValidity()) {
           form.reportValidity();
+          return;
         }
-      }, true);
+        isSending = true;
+        if (subBtn) {
+          subBtn.disabled = true;
+          subBtn.textContent = "Sending...";
+        }
+        showStatus("Sending your message...", "#f1f5f9", "#334155", "#cbd5e1");
+
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller
+          ? setTimeout(function () {
+              controller.abort();
+            }, 12000)
+          : null;
+
+        fetch("https://formsubmit.co/ajax/" + encodeURIComponent(CONTACT_EMAIL), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json"
+          },
+          body: JSON.stringify({
+            Name: inputs[0] ? inputs[0].value.trim() : "",
+            Email_or_Phone: inputs[1] ? inputs[1].value.trim() : "",
+            Message: inputs[2] ? inputs[2].value.trim() : "",
+            _subject: "New Inquiry - Kavachh Foundation",
+            _captcha: "false"
+          }),
+          signal: controller ? controller.signal : undefined
+        })
+          .then(function (res) {
+            return res
+              .json()
+              .catch(function () {
+                return {};
+              })
+              .then(function (data) {
+                return { ok: res.ok, data: data };
+              });
+          })
+          .then(function (result) {
+            const ok =
+              result.ok &&
+              (result.data.success === true || result.data.success === "true");
+            if (ok) {
+              showStatus(
+                "Message sent! We have received your inquiry on " + CONTACT_EMAIL + ".",
+                "#dcfce7",
+                "#166534",
+                "#86efac"
+              );
+              form.reset();
+            } else {
+              showStatus(
+                result.data.message ||
+                  "Email could not be sent yet. Please check activation email in " +
+                    CONTACT_EMAIL +
+                    " or use WhatsApp below.",
+                "#fef3c7",
+                "#92400e",
+                "#fcd34d"
+              );
+            }
+          })
+          .catch(function () {
+            showStatus(
+              "Email service did not respond (network/timeout). Please click 'Send via WhatsApp' below.",
+              "#fee2e2",
+              "#991b1b",
+              "#fca5a5"
+            );
+          })
+          .finally(function () {
+            if (timer) clearTimeout(timer);
+            isSending = false;
+            if (subBtn) {
+              subBtn.disabled = false;
+              subBtn.textContent = defaultBtnLabel;
+            }
+          });
+      }
+
+      if (subBtn) {
+        subBtn.addEventListener(
+          "click",
+          function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            sendViaEmail();
+          },
+          true
+        );
+      }
+
+      form.addEventListener(
+        "submit",
+        function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          sendViaEmail();
+        },
+        true
+      );
 
       const waBtn = document.createElement("button");
       waBtn.type = "button";
@@ -152,7 +259,7 @@
           "\nMessage: " +
           message;
         window.open(
-          "https://wa.me/916386134388?text=" + encodeURIComponent(text),
+          "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text),
           "_blank",
           "noopener,noreferrer"
         );
