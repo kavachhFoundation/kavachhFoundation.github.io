@@ -6,6 +6,14 @@
   const VOLUNTEER_FORM_URL = "https://forms.gle/DLQQJsb5ijQW7Uej9";
   const TRANSPARENT_LOGO = ""; // GitHub par logo.png upload karne ke baad "logo.png" likhein
 
+  function hideEditButtons() {
+    document.querySelectorAll("button, a").forEach(function (el) {
+      if (/Upload Exact Logo|Edit Gallery/i.test(el.textContent)) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
   function applyUpdates() {
     // 0. Replace old visible email & mailto links
     document.querySelectorAll('a[href^="mailto:"]').forEach(function (a) {
@@ -28,11 +36,8 @@
       document.head.appendChild(style);
     }
 
-    document.querySelectorAll("button, a").forEach(function (el) {
-      if (/Upload Exact Logo|Edit Gallery/i.test(el.textContent)) {
-        el.style.setProperty("display", "none", "important");
-      }
-    });
+    hideEditButtons();
+    setTimeout(hideEditButtons, 150);
 
     document.querySelectorAll('img[alt*="Kavachh"], img.brand-logo-img').forEach(function (img) {
       if (TRANSPARENT_LOGO) {
@@ -72,22 +77,32 @@
       }
     });
 
-    // 3. Contact Form (FormSubmit AJAX with timeout + WhatsApp)
+    // 3. Contact Form — Sirf "Send via WhatsApp" rakhein (Send Message / FormSubmit hata diya)
     const oldForm = document.querySelector("form");
     if (oldForm) {
       const form = oldForm.cloneNode(true);
       oldForm.replaceWith(form);
 
+      form.removeAttribute("action");
+      form.removeAttribute("method");
       form.removeAttribute("onsubmit");
       form.removeAttribute("novalidate");
       form.onsubmit = null;
 
-      form.querySelectorAll("button").forEach(function (b) {
-        if (/Send via WhatsApp/i.test(b.textContent)) b.remove();
+      // Remove Send Message button, old duplicates, hidden FormSubmit fields & status box
+      form.querySelectorAll("button, input[type='submit']").forEach(function (b) {
+        if (
+          /Send Message|Send via WhatsApp|Send/i.test(b.textContent || b.value || "") ||
+          b.type === "submit"
+        ) {
+          b.remove();
+        }
       });
-      form.querySelectorAll('input[name="_subject"], input[name="_captcha"], #kf-form-status').forEach(function (el) {
-        el.remove();
-      });
+      form
+        .querySelectorAll('input[name="_subject"], input[name="_captcha"], #kf-form-status')
+        .forEach(function (el) {
+          el.remove();
+        });
 
       const inputs = form.querySelectorAll('input:not([type="hidden"]), textarea');
       if (inputs[0]) {
@@ -96,135 +111,37 @@
       }
       if (inputs[1]) {
         inputs[1].name = "Email_or_Phone";
-        inputs[1].required = true;
+        inputs[1].required = false;
       }
       if (inputs[2]) {
         inputs[2].name = "Message";
         inputs[2].required = true;
       }
 
-      const oldSubBtn = form.querySelector("button");
-      let subBtn = oldSubBtn;
-      if (oldSubBtn) {
-        subBtn = oldSubBtn.cloneNode(true);
-        subBtn.removeAttribute("onclick");
-        subBtn.onclick = null;
-        subBtn.type = "submit";
-        oldSubBtn.replaceWith(subBtn);
-      }
-      const defaultBtnLabel = subBtn ? subBtn.textContent.trim() || "Send Message" : "Send Message";
+      function sendViaWhatsApp() {
+        const name = inputs[0] ? inputs[0].value.trim() : "";
+        const contact = inputs[1] ? inputs[1].value.trim() : "";
+        const message = inputs[2] ? inputs[2].value.trim() : "";
 
-      const statusBox = document.createElement("div");
-      statusBox.id = "kf-form-status";
-      statusBox.style.cssText =
-        "display:none;margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;";
-      form.appendChild(statusBox);
-
-      function showStatus(msg, bg, color, border) {
-        statusBox.textContent = msg;
-        statusBox.style.display = "block";
-        statusBox.style.background = bg;
-        statusBox.style.color = color;
-        statusBox.style.border = "1px solid " + border;
-      }
-
-      let isSending = false;
-      function sendViaEmail() {
-        if (isSending) return;
-        if (!form.checkValidity()) {
-          form.reportValidity();
+        if (!name || !message) {
+          if (form.checkValidity()) {
+            alert("Please fill your Name and Message first.");
+          } else {
+            form.reportValidity();
+          }
           return;
         }
-        isSending = true;
-        if (subBtn) {
-          subBtn.disabled = true;
-          subBtn.textContent = "Sending...";
+
+        const lines = ["Hello Kavachh Foundation,", "Name: " + name];
+        if (contact) {
+          lines.push("Contact: " + contact);
         }
-        showStatus("Sending your message...", "#f1f5f9", "#334155", "#cbd5e1");
+        lines.push("Message: " + message);
 
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller
-          ? setTimeout(function () {
-              controller.abort();
-            }, 12000)
-          : null;
-
-        fetch("https://formsubmit.co/ajax/" + encodeURIComponent(CONTACT_EMAIL), {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json"
-          },
-          body: JSON.stringify({
-            Name: inputs[0] ? inputs[0].value.trim() : "",
-            Email_or_Phone: inputs[1] ? inputs[1].value.trim() : "",
-            Message: inputs[2] ? inputs[2].value.trim() : "",
-            _subject: "New Inquiry - Kavachh Foundation",
-            _captcha: "false"
-          }),
-          signal: controller ? controller.signal : undefined
-        })
-          .then(function (res) {
-            return res
-              .json()
-              .catch(function () {
-                return {};
-              })
-              .then(function (data) {
-                return { ok: res.ok, data: data };
-              });
-          })
-          .then(function (result) {
-            const ok =
-              result.ok &&
-              (result.data.success === true || result.data.success === "true");
-            if (ok) {
-              showStatus(
-                "Message sent! We have received your inquiry on " + CONTACT_EMAIL + ".",
-                "#dcfce7",
-                "#166534",
-                "#86efac"
-              );
-              form.reset();
-            } else {
-              showStatus(
-                result.data.message ||
-                  "Email could not be sent yet. Please check activation email in " +
-                    CONTACT_EMAIL +
-                    " or use WhatsApp below.",
-                "#fef3c7",
-                "#92400e",
-                "#fcd34d"
-              );
-            }
-          })
-          .catch(function () {
-            showStatus(
-              "Email service did not respond (network/timeout). Please click 'Send via WhatsApp' below.",
-              "#fee2e2",
-              "#991b1b",
-              "#fca5a5"
-            );
-          })
-          .finally(function () {
-            if (timer) clearTimeout(timer);
-            isSending = false;
-            if (subBtn) {
-              subBtn.disabled = false;
-              subBtn.textContent = defaultBtnLabel;
-            }
-          });
-      }
-
-      if (subBtn) {
-        subBtn.addEventListener(
-          "click",
-          function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            sendViaEmail();
-          },
-          true
+        window.open(
+          "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(lines.join("\n")),
+          "_blank",
+          "noopener,noreferrer"
         );
       }
 
@@ -233,7 +150,7 @@
         function (e) {
           e.preventDefault();
           e.stopPropagation();
-          sendViaEmail();
+          sendViaWhatsApp();
         },
         true
       );
@@ -242,28 +159,8 @@
       waBtn.type = "button";
       waBtn.textContent = "Send via WhatsApp";
       waBtn.style.cssText =
-        "width:100%;margin-top:12px;padding:12px 16px;border-radius:12px;font-weight:600;color:#fff;background:#16a34a;border:none;cursor:pointer;";
-      waBtn.onclick = function () {
-        const name = inputs[0] ? inputs[0].value.trim() : "";
-        const contact = inputs[1] ? inputs[1].value.trim() : "";
-        const message = inputs[2] ? inputs[2].value.trim() : "";
-        if (!name || !message) {
-          alert("Please fill your Name and Message first.");
-          return;
-        }
-        const text =
-          "Hello Kavachh Foundation,\nName: " +
-          name +
-          "\nContact: " +
-          contact +
-          "\nMessage: " +
-          message;
-        window.open(
-          "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(text),
-          "_blank",
-          "noopener,noreferrer"
-        );
-      };
+        "width:100%;margin-top:4px;padding:12px 16px;border-radius:12px;font-weight:600;color:#fff;background:#16a34a;border:none;cursor:pointer;";
+      waBtn.addEventListener("click", sendViaWhatsApp);
       form.appendChild(waBtn);
     }
 
