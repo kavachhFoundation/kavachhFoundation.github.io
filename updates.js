@@ -4,18 +4,7 @@
   const CONTACT_EMAIL = "kavachhfoundation@gmail.com";
   const WHATSAPP_NUMBER = "916386134388";
   const VOLUNTEER_FORM_URL = "https://forms.gle/DLQQJsb5ijQW7Uej9";
-  const TRANSPARENT_LOGO = ""; // Agar GitHub par logo.png upload karein tabhi "logo.png" likhein
-
-  function showEditButtons() {
-    document.querySelectorAll("button, a").forEach(function (el) {
-      if (/Upload Exact Logo|Edit Gallery/i.test(el.textContent)) {
-        el.style.removeProperty("display");
-        if (window.getComputedStyle(el).display === "none") {
-          el.style.setProperty("display", "inline-flex", "important");
-        }
-      }
-    });
-  }
+  const TRANSPARENT_LOGO = ""; // GitHub par logo.png upload karne ke baad "logo.png" likhein
 
   function applyUpdates() {
     // 0. Replace old visible email & mailto links
@@ -30,7 +19,7 @@
       }
     });
 
-    // 1. Restore Upload/Edit buttons & remove logo container box/border
+    // 1. Hide Upload/Edit buttons & remove logo container box/border
     if (!document.getElementById("kavachh-custom-style")) {
       const style = document.createElement("style");
       style.id = "kavachh-custom-style";
@@ -39,9 +28,11 @@
       document.head.appendChild(style);
     }
 
-    showEditButtons();
-    setTimeout(showEditButtons, 150);
-    window.addEventListener("load", showEditButtons);
+    document.querySelectorAll("button, a").forEach(function (el) {
+      if (/Upload Exact Logo|Edit Gallery/i.test(el.textContent)) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
 
     document.querySelectorAll('img[alt*="Kavachh"], img.brand-logo-img').forEach(function (img) {
       if (TRANSPARENT_LOGO) {
