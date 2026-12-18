@@ -60,6 +60,11 @@
       const form = oldForm.cloneNode(true);
       oldForm.replaceWith(form);
 
+      // Strip old inline onsubmit / novalidate so fake popup doesn't block FormSubmit
+      form.removeAttribute("onsubmit");
+      form.removeAttribute("novalidate");
+      form.onsubmit = null;
+
       form.querySelectorAll("button").forEach(function (b) {
         if (/Send via WhatsApp/i.test(b.textContent)) b.remove();
       });
@@ -96,8 +101,35 @@
         inputs[2].required = true;
       }
 
-      const submitBtn = form.querySelector("button");
-      if (submitBtn) submitBtn.type = "submit";
+      // Bypass any old JS click/submit listeners and post directly to FormSubmit
+      const oldSubBtn = form.querySelector("button");
+      if (oldSubBtn) {
+        const subBtn = oldSubBtn.cloneNode(true);
+        subBtn.removeAttribute("onclick");
+        subBtn.onclick = null;
+        subBtn.type = "submit";
+        oldSubBtn.replaceWith(subBtn);
+
+        subBtn.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (form.checkValidity()) {
+            HTMLFormElement.prototype.submit.call(form);
+          } else {
+            form.reportValidity();
+          }
+        }, true);
+      }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (form.checkValidity()) {
+          HTMLFormElement.prototype.submit.call(form);
+        } else {
+          form.reportValidity();
+        }
+      }, true);
 
       const waBtn = document.createElement("button");
       waBtn.type = "button";
